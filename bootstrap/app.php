@@ -13,7 +13,9 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        $middleware->trustHosts();
+        // Only the site's own host is trusted, except on the health check: the host's probe (Laravel Cloud's)
+        // asks for it by the server's address, and a 400 there fails the deploy.
+        $middleware->trustHosts(at: fn (): array => request()->is('up') ? ['.*'] : []);
         $middleware->redirectGuestsTo(fn (): string => Filament::getLoginUrl());
     })
     ->withExceptions(function (Exceptions $exceptions): void {
