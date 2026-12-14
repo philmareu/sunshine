@@ -2,9 +2,9 @@
 
 namespace App\Filament\Pages;
 
+use App\Enums\NavigationGroup;
 use App\Enums\SearchKind;
 use App\Models\User;
-use BackedEnum;
 use Carbon\WeekDay;
 use Filament\Actions\Action;
 use Filament\Forms\Components\CheckboxList;
@@ -19,7 +19,7 @@ use Filament\Schemas\Components\EmbeddedSchema;
 use Filament\Schemas\Components\Form;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
-use Filament\Support\Icons\Heroicon;
+use UnitEnum;
 
 /**
  * Where the user lives and will go, when they can go out and what they do and don't want to see.
@@ -29,7 +29,7 @@ use Filament\Support\Icons\Heroicon;
  */
 class Preferences extends Page
 {
-    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedAdjustmentsHorizontal;
+    protected static string|UnitEnum|null $navigationGroup = NavigationGroup::Scout;
 
     protected static ?int $navigationSort = 6;
 

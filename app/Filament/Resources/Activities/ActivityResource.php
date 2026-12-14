@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Activities;
 
+use App\Enums\NavigationGroup;
 use App\Filament\Resources\Activities\Pages\ListActivities;
 use App\Filament\Resources\Activities\Pages\ViewActivity;
 use App\Filament\Resources\Activities\RelationManagers\ChecklistItemsRelationManager;
@@ -11,7 +12,6 @@ use App\Filament\Resources\Activities\RelationManagers\PhotosRelationManager;
 use App\Filament\Resources\Activities\Tables\ActivitiesTable;
 use App\Filament\Tables\EventsTable;
 use App\Models\Activity;
-use BackedEnum;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
@@ -22,6 +22,7 @@ use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use UnitEnum;
 
 /**
  * Everything Sunshine has found, each with every time it came up and how the visits went.
@@ -30,7 +31,7 @@ class ActivityResource extends Resource
 {
     protected static ?string $model = Activity::class;
 
-    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedRectangleStack;
+    protected static string|UnitEnum|null $navigationGroup = NavigationGroup::ThingsToDo;
 
     protected static ?int $navigationSort = 3;
 

@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Searches;
 
+use App\Enums\NavigationGroup;
 use App\Enums\SearchKind;
 use App\Filament\Resources\Searches\Pages\CreateSearch;
 use App\Filament\Resources\Searches\Pages\ListSearches;
@@ -11,20 +12,19 @@ use App\Filament\Resources\Searches\RelationManagers\SourcesRelationManager;
 use App\Filament\Resources\Searches\Schemas\SearchForm;
 use App\Filament\Resources\Searches\Tables\SearchesTable;
 use App\Models\Search;
-use BackedEnum;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
-use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use UnitEnum;
 
 class SearchResource extends Resource
 {
     protected static ?string $model = Search::class;
 
-    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedMagnifyingGlass;
+    protected static string|UnitEnum|null $navigationGroup = NavigationGroup::Scout;
 
     protected static ?int $navigationSort = 4;
 

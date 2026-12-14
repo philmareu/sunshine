@@ -2,14 +2,14 @@
 
 namespace App\Filament\Resources\AiUsages;
 
+use App\Enums\NavigationGroup;
 use App\Filament\Resources\AiUsages\Pages\ListAiUsages;
 use App\Filament\Resources\AiUsages\Tables\AiUsagesTable;
 use App\Models\AiUsage;
-use BackedEnum;
 use Filament\Resources\Resource;
-use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use UnitEnum;
 
 /**
  * Tokens, web searches and cost for every AI run.
@@ -18,7 +18,7 @@ class AiUsageResource extends Resource
 {
     protected static ?string $model = AiUsage::class;
 
-    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedChartBar;
+    protected static string|UnitEnum|null $navigationGroup = NavigationGroup::Ai;
 
     protected static ?int $navigationSort = 7;
 

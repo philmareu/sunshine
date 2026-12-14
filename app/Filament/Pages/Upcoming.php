@@ -3,6 +3,7 @@
 namespace App\Filament\Pages;
 
 use App\Enums\EventStatus;
+use App\Enums\NavigationGroup;
 use App\Enums\SearchKind;
 use App\Enums\SearchStatus;
 use App\Filament\Tables\EventsTable;
@@ -10,7 +11,6 @@ use App\Jobs\RunSearch;
 use App\Models\Event;
 use App\Models\Search;
 use App\Models\User;
-use BackedEnum;
 use Carbon\CarbonImmutable;
 use Carbon\WeekDay;
 use Filament\Actions\Action;
@@ -29,6 +29,7 @@ use Filament\Tables\Table;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\HasManyThrough;
+use UnitEnum;
 
 /**
  * The home page: what the weekly scans of the user's home area and other places have found, soonest first.
@@ -37,7 +38,7 @@ class Upcoming extends Page implements HasTable
 {
     use InteractsWithTable;
 
-    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedSun;
+    protected static string|UnitEnum|null $navigationGroup = NavigationGroup::ThingsToDo;
 
     protected static ?int $navigationSort = 0;
 

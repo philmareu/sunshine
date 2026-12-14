@@ -2,8 +2,8 @@
 
 namespace App\Filament\Pages;
 
+use App\Enums\NavigationGroup;
 use App\Models\User;
-use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Notifications\Notification;
@@ -12,7 +12,6 @@ use Filament\Schemas\Components\EmbeddedTable;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Filament\Support\Enums\FontFamily;
-use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
@@ -20,6 +19,7 @@ use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Laravel\Passport\Client;
 use Laravel\Passport\Token;
+use UnitEnum;
 
 /**
  * Connects Claude to Sunshine's MCP server (routes/ai.php). Claude signs in with OAuth: the user logs in to Sunshine
@@ -29,7 +29,7 @@ class Claude extends Page implements HasTable
 {
     use InteractsWithTable;
 
-    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedCommandLine;
+    protected static string|UnitEnum|null $navigationGroup = NavigationGroup::Ai;
 
     protected static ?string $navigationLabel = 'Claude';
 
