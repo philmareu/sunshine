@@ -3,19 +3,19 @@
 namespace App\Filament\Pages;
 
 use App\Enums\EventStatus;
+use App\Enums\NavigationGroup;
 use App\Filament\Tables\EventsTable;
 use App\Models\Event;
 use App\Models\User;
-use BackedEnum;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\EmbeddedTable;
 use Filament\Schemas\Schema;
-use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Grouping\Group;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use UnitEnum;
 
 /**
  * Everything the family is interested in going to, from scans and searches alike, soonest first.
@@ -25,7 +25,7 @@ class Plans extends Page implements HasTable
 {
     use InteractsWithTable;
 
-    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedBookmark;
+    protected static string|UnitEnum|null $navigationGroup = NavigationGroup::ThingsToDo;
 
     protected static ?int $navigationSort = 1;
 

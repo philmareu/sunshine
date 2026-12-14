@@ -3,10 +3,10 @@
 namespace App\Filament\Resources\Sources;
 
 use App\Ai\Agents\EventScout;
+use App\Enums\NavigationGroup;
 use App\Filament\Resources\Sources\Pages\ManageSources;
 use App\Models\Source;
 use App\Models\User;
-use BackedEnum;
 use Closure;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
@@ -15,11 +15,11 @@ use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
-use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Str;
+use UnitEnum;
 
 /**
  * Pages every scan checks, on top of searching the web, each in the run for its place. Pages for one ad hoc search
@@ -29,7 +29,7 @@ class SourceResource extends Resource
 {
     protected static ?string $model = Source::class;
 
-    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedRss;
+    protected static string|UnitEnum|null $navigationGroup = NavigationGroup::Scout;
 
     protected static ?int $navigationSort = 5;
 
