@@ -107,6 +107,7 @@ Sunshine's own settings, from `config/sunshine.php` and `config/ai.php`:
 | `PAGE_READER_MODEL` | `claude-haiku-5-5` | The cheap model that lists the events on each page Sunshine reads itself. |
 | `TASTE_MODEL` | `claude-haiku-5-5` | The cheap model that writes the weekly taste summary. |
 | `READ_PAGES` | `true` | Read watched pages with the cheap model before the scout runs. `false` leaves every page to the scout's fetch. |
+| `PAGES_AT_ONCE` | `6` | How many pages Sunshine reads at once. Each is a PHP process of about 100 MB, so a small server needs fewer: use `2` with 512 MB. Too many gets the server restarted mid-scan, and the scan fails with "attempted too many times". |
 | `DISCOVERY_DAYS_AHEAD` | `21` | How many days ahead the weekly scan looks. |
 | `PHOTOS_DISK` | `local` | The filesystem disk for activity photos. Keep it private. |
 | `BROWSER_NODE` | `node` | The Node binary that runs `browser/render.mjs`. Set a full path if `node` isn't on the worker's `PATH`. |
