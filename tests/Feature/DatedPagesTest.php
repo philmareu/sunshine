@@ -103,8 +103,30 @@ it('reads a run\'s other pages first, and leaves out a calendar\'s last days whe
     expect($museum->refresh()->events_read)->toBe(1)
         ->and($this->calendar->refresh())
         ->page_read->toBeTrue()
-        ->events_read->toBe(RunSearch::PAGES_AT_ONCE - 1)
+        ->events_read->toBe(5)
         ->read_note->toBe('Read for 5 of its 6 days.');
+});
+
+it('reads fewer pages at once on a server set to, so fewer of them in the time there is', function () {
+    config(['sunshine.pages.at_once' => 2]);
+    fakeCalendar();
+
+    // Each read takes a minute, so there is time for two batches of two days. Six at once would read all six.
+    PageReader::fake(function (string $prompt): array {
+        Carbon::setTestNow(now()->addMinute());
+
+        return ['events' => [['title' => 'Evening show', 'date' => '2026-11-04', 'start_time' => '19:00']], 'note' => 'One show.'];
+    });
+    EventScout::fake([['events' => []]]);
+
+    RunSearch::dispatch(Search::discoveryFor($this->user)->id);
+
+    Http::assertNotSent(fn (Request $request): bool => $request->url() === 'https://city.example/events/2026/11/18');
+
+    expect($this->calendar->refresh())
+        ->page_read->toBeTrue()
+        ->events_read->toBe(4)
+        ->read_note->toBe('Read for 4 of its 6 days.');
 });
 
 it('leaves a page with one address for each day to the scout for its first few days when Sunshine can\'t read it', function () {

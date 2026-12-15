@@ -27,11 +27,17 @@ return [
     | Pages Sunshine can't read are left to the scout's fetch. Turning this
     | off leaves every page to the scout, as before.
     |
+    | Pages are read side by side, each in a PHP process of its own that
+    | takes about 100 MB while it runs. A server with little memory to
+    | spare needs fewer at once: six of them on a 512 MB server got it
+    | restarted mid-run, which fails the run.
+    |
     */
 
     'pages' => [
         'read' => (bool) env('READ_PAGES', true),
         'reader_model' => env('PAGE_READER_MODEL', 'claude-haiku-5-5'),
+        'at_once' => max(1, (int) env('PAGES_AT_ONCE', 6)),
     ],
 
     /*

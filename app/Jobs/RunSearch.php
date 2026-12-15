@@ -32,12 +32,11 @@ class RunSearch implements ShouldQueue
     use Queueable;
 
     /**
-     * How many of a run's pages Sunshine reads at once, each in a process of its own, and how long it spends reading
-     * them in all. Writing out a page's events is what takes the time, 10 to 25 seconds a page, so pages are read
-     * side by side to keep the run inside its timeout. A batch isn't started with less than MIN_BATCH_SECONDS left.
+     * How long Sunshine spends reading a run's pages in all. Writing out a page's events is what takes the time, 10
+     * to 25 seconds a page, so pages are read side by side to keep the run inside its timeout: as many at once as
+     * `sunshine.pages.at_once` says, each in a process of its own, which is what a server needs the memory for. A
+     * batch isn't started with less than MIN_BATCH_SECONDS left.
      */
-    public const PAGES_AT_ONCE = 6;
-
     public const READING_TIMEOUT = 150;
 
     public const MIN_BATCH_SECONDS = 20;
@@ -174,7 +173,7 @@ class RunSearch implements ShouldQueue
     }
 
     /**
-     * Sunshine's own reads of a run's pages, by source id, PAGES_AT_ONCE at a time, until READING_TIMEOUT is up. A
+     * Sunshine's own reads of a run's pages, by source id, a few at a time, until READING_TIMEOUT is up. A
      * page with one address for each day is read once for each of the run's days (Search::daysToRead()), after the
      * other pages, so its last days are what's left out when time runs short. Each process leaves its read in the
      * cache rather than handing it back: Concurrency reads a process's result from what it prints, which broke on the
@@ -207,7 +206,7 @@ class RunSearch implements ShouldQueue
 
         $deadline = now()->addSeconds(self::READING_TIMEOUT);
 
-        foreach (array_chunk($pages, self::PAGES_AT_ONCE) as $batch) {
+        foreach (array_chunk($pages, config('sunshine.pages.at_once')) as $batch) {
             $timeLeft = (int) now()->diffInSeconds($deadline);
 
             if ($timeLeft < self::MIN_BATCH_SECONDS) {
