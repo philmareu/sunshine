@@ -137,6 +137,12 @@ function finish(result, code) {
 let browser;
 
 try {
+    // Chromium shows a file on its own machine, or one of its own pages, as readily as one from the web, and neither
+    // goes through the proxy.
+    if (!URL.canParse(url) || !['http:', 'https:'].includes(new URL(url).protocol)) {
+        throw new Error(`${url} isn't an http or https address.`);
+    }
+
     await new Promise((resolve) => proxy.listen(0, '127.0.0.1', resolve));
 
     browser = await chromium.launch({

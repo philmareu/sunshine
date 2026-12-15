@@ -62,12 +62,20 @@ return [
     |
     | A page that fills in its events with JavaScript is marked as needing a
     | browser, and Sunshine shows it in headless Chromium (browser/render.mjs,
-    | with Playwright) before reading it. This is the Node binary that runs it.
+    | with Playwright) before reading it. "node" is the Node binary that runs
+    | it on this server.
+    |
+    | Chromium takes a core and up to 750 MB for a page. A server without
+    | that to spare can leave it to browser/server.mjs running somewhere
+    | else: "url" is its address and "token" is what it knows Sunshine by.
+    | With a url set, nothing here runs Chromium.
     |
     */
 
     'browser' => [
         'node' => env('BROWSER_NODE', 'node'),
+        'url' => env('BROWSER_URL'),
+        'token' => env('BROWSER_TOKEN'),
     ],
 
     /*

@@ -1,0 +1,66 @@
+# Sunshine's browser as a service (browser/server.mjs): builds the image it runs in and tests it there, and on
+# production deploys it to Fly.io, where Sunshine asks it for pages (BROWSER_URL).
+#
+# Deploying needs the repository secret FLY_API_TOKEN: a deploy token for the app named in browser/fly.toml
+# (`fly tokens create deploy -a sunshine-browser`). The README says how to set the app up. Add the secret before a
+# change to browser/ is merged, or the deploy fails.
+name: Browser
+
+on:
+  push:
+    branches: [production]
+    paths:
+      - 'browser/**'
+      - '.github/workflows/browser.yml'
+  pull_request:
+    paths:
+      - 'browser/**'
+      - '.github/workflows/browser.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  image:
+    name: Browser image
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build the image
+        run: docker build --tag sunshine-browser browser
+
+      # In the image, where Chromium is: one test shows a page for real. None reaches the web.
+      - name: Run the tests in it
+        run: >
+          docker run --rm --init
+          --volume "$PWD/browser/server.test.mjs:/browser/server.test.mjs:ro"
+          sunshine-browser node --test server.test.mjs
+
+  deploy:
+    name: Deploy to Fly.io
+    needs: image
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/production'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Pinned to a commit: the next step holds the Fly.io token.
+      - uses: superfly/flyctl-actions/setup-flyctl@ed8efb33836e8b2096c7fd3ba1c8afe303ebbff1 # 1.6
+
+      - name: Build and deploy
+        working-directory: browser
+        run: flyctl deploy --remote-only --ha=false
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
