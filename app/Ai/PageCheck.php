@@ -7,6 +7,7 @@ use Closure;
 use GuzzleHttp\Psr7\Uri;
 use GuzzleHttp\Psr7\UriResolver;
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\RequestException;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Http;
@@ -54,14 +55,25 @@ class PageCheck
     /**
      * Private, shared and reserved ranges get() never connects to, the same as Sunshine's browser (browser/render.mjs):
      * the server's own networks (a tailnet's 100.64.0.0/10 among them), cloud metadata services, and IPv6 ranges that
-     * carry an IPv4 address inside them (NAT64, 6to4, Teredo).
+     * carry an IPv4 address inside them (local NAT64, 6to4, Teredo). The two in CARRIES_IPV4 aren't listed: isPublic()
+     * checks the IPv4 address they carry instead.
      */
     protected const BLOCKED_RANGES = [
         '0.0.0.0/8', '10.0.0.0/8', '100.64.0.0/10', '127.0.0.0/8', '169.254.0.0/16', '172.16.0.0/12', '192.0.0.0/24',
         '192.0.2.0/24', '192.168.0.0/16', '198.18.0.0/15', '198.51.100.0/24', '203.0.113.0/24', '224.0.0.0/4',
         '240.0.0.0/4',
-        '::/96', '::ffff:0:0/96', '64:ff9b::/96', '64:ff9b:1::/48', '100::/64', '2001::/32', '2001:db8::/32',
-        '2002::/16', 'fc00::/7', 'fe80::/10', 'fec0::/10', 'ff00::/8',
+        '::/96', '64:ff9b:1::/48', '100::/64', '2001::/32', '2001:db8::/32', '2002::/16', 'fc00::/7', 'fe80::/10',
+        'fec0::/10', 'ff00::/8',
+    ];
+
+    /**
+     * IPv6 ranges that are an IPv4 address written another way, in their last four bytes, as the bytes each starts
+     * with: IPv4 written as IPv6 (::ffff:0:0/96), and NAT64 (64:ff9b::/96). A server on an IPv6 network, as on Laravel
+     * Cloud, is given a NAT64 address for every site that only has an IPv4 one, so these can't simply be refused.
+     */
+    protected const CARRIES_IPV4 = [
+        "\0\0\0\0\0\0\0\0\0\0\xff\xff",
+        "\0\x64\xff\x9b\0\0\0\0\0\0\0\0",
     ];
 
     /**
@@ -224,24 +236,21 @@ class PageCheck
 
             $tooBig = false;
 
+            // Guzzle only passes on the cURL options it lists as safe, and refuses a request that sets any other, so
+            // the size limit is its "progress" option: the download stops when that answers true.
             try {
                 $response = Http::withUserAgent($userAgent)
                     ->timeout($timeout)
-                    ->withOptions(['allow_redirects' => false, 'curl' => [
-                        CURLOPT_RESOLVE => ["{$host}:{$port}:{$pinned}"],
-                        CURLOPT_MAXFILESIZE_LARGE => self::MAX_BYTES,
-                        CURLOPT_NOPROGRESS => false,
-                        CURLOPT_XFERINFOFUNCTION => function ($handle, int $total, int $downloaded) use (&$tooBig): int {
-                            $tooBig = $downloaded > self::MAX_BYTES;
-
-                            return $tooBig ? 1 : 0;
+                    ->withOptions([
+                        'allow_redirects' => false,
+                        'curl' => [CURLOPT_RESOLVE => ["{$host}:{$port}:{$pinned}"]],
+                        'progress' => function (int $size, int $downloaded) use (&$tooBig): bool {
+                            return $tooBig = max($size, $downloaded) > self::MAX_BYTES;
                         },
-                    ]])
+                    ])
                     ->get($url);
-            } catch (ConnectionException $exception) {
-                throw $tooBig || str_contains($exception->getMessage(), 'Maximum file size exceeded')
-                    ? new RuntimeException('It\'s too big to read.')
-                    : $exception;
+            } catch (ConnectionException|RequestException $exception) {
+                throw $tooBig ? new RuntimeException('It\'s too big to read.') : $exception;
             }
 
             if (! $response->redirect() || blank($response->header('Location'))) {
@@ -280,8 +289,8 @@ class PageCheck
     }
 
     /**
-     * Whether an address is outside every blocked range. An IPv4 address written as IPv6 (::ffff:10.0.0.1) is checked
-     * as the IPv4 address it is.
+     * Whether an address is outside every blocked range. An IPv4 address written as IPv6 (::ffff:10.0.0.1), or reached
+     * through NAT64 (64:ff9b::a00:1), is checked as the IPv4 address it is.
      */
     public static function isPublic(string $address): bool
     {
@@ -291,7 +300,7 @@ class PageCheck
             return false;
         }
 
-        if (strlen($packed) === 16 && str_starts_with($packed, str_repeat("\0", 10)."\xff\xff")) {
+        if (strlen($packed) === 16 && array_any(self::CARRIES_IPV4, fn (string $start): bool => str_starts_with($packed, $start))) {
             $address = (string) inet_ntop(substr($packed, 12));
         }
 
