@@ -7,6 +7,7 @@ use App\Models\AiUsage;
 use App\Models\Search;
 use App\Models\Source;
 use App\Models\User;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
 use Illuminate\Process\PendingProcess;
 use Illuminate\Support\Facades\Http;
@@ -216,6 +217,52 @@ it('doesn\'t open a page in the browser that robots.txt turns away', function ()
 
     Process::assertNothingRan();
 });
+
+/** Sunshine's browser running somewhere else (browser/server.mjs), and what it answers with. */
+function fakeBrowserService(mixed $answer): void
+{
+    config(['sunshine.browser.url' => 'https://browser.example', 'sunshine.browser.token' => 'a-token-only-sunshine-holds']);
+    Http::fake(['browser.example*' => $answer]);
+    Process::fake();
+}
+
+it('asks its browser somewhere else for the page when it has one, and runs no Chromium itself', function () {
+    $this->source->update(['needs_browser' => true]);
+    fakeVenue('<html><body><div id="calendar">Loading…</div><script>render()</script></body></html>');
+    fakeBrowserService(Http::response(['status' => 200, 'url' => 'https://venue.example/events', 'html' => '<html><body><div id="calendar"><h2><a href="/events/fall-concert">Fall concert</a></h2><p>Saturday, Nov 7 · 7 PM</p></div><p>'.filler().'</p></body></html>']));
+
+    PageReader::fake([['events' => [['title' => 'Fall concert', 'date' => '2026-11-07', 'start_time' => '19:00']], 'note' => 'One concert.']]);
+
+    expect(PageRead::of($this->source, $this->search))
+        ->read->toBeTrue()
+        ->events->toHaveCount(1);
+
+    PageReader::assertPrompted(fn ($prompt) => $prompt->contains('Fall concert <https://venue.example/events/fall-concert>') && ! $prompt->contains('Loading'));
+    Http::assertSent(fn (Request $request): bool => $request->url() === 'https://browser.example'
+        && $request->method() === 'POST'
+        && $request->hasHeader('Authorization', 'Bearer a-token-only-sunshine-holds')
+        && $request->data() === ['url' => 'https://venue.example/events', 'user_agent' => 'Sunshine (reads the event pages a family watches)', 'seconds' => 45]);
+    Process::assertNothingRan();
+});
+
+it('leaves a page to the scout\'s fetch when its browser somewhere else can\'t show it', function (Closure $answer, string $note) {
+    $this->source->update(['needs_browser' => true]);
+    fakeVenue('<div id="calendar">Loading…</div>');
+    fakeBrowserService($answer());
+
+    PageReader::fake();
+
+    expect(PageRead::of($this->source, $this->search))
+        ->read->toBeFalse()
+        ->note->toBe($note);
+
+    PageReader::assertNeverPrompted();
+    Process::assertNothingRan();
+})->with([
+    'the page fails there' => [fn () => Http::response(['error' => 'page.goto: Timeout 40000ms exceeded.'], 502), 'Sunshine\'s browser couldn\'t show it.'],
+    'its machine didn\'t start' => [fn () => Http::response('<html><body>502 Bad Gateway</body></html>', 502, ['Content-Type' => 'text/html']), 'Sunshine\'s browser couldn\'t show it.'],
+    'it doesn\'t answer in time' => [fn () => fn () => throw new ConnectionException('cURL error 28: Operation timed out after 55001 milliseconds'), 'Sunshine\'s browser didn\'t answer.'],
+]);
 
 it('tells the reader the dates to list and, on a scan, when the family can go out', function () {
     $this->search->user->update(['free_all_day' => [6], 'free_evenings' => [3]]);

@@ -111,6 +111,8 @@ Sunshine's own settings, from `config/sunshine.php` and `config/ai.php`:
 | `DISCOVERY_DAYS_AHEAD` | `21` | How many days ahead the weekly scan looks. |
 | `PHOTOS_DISK` | `local` | The filesystem disk for activity photos. Keep it private. |
 | `BROWSER_NODE` | `node` | The Node binary that runs `browser/render.mjs`. Set a full path if `node` isn't on the worker's `PATH`. |
+| `BROWSER_URL` | | The address of Sunshine's browser when it runs somewhere else, such as `https://sunshine-browser.fly.dev`. Empty runs Chromium on this server. See [Set up Sunshine's browser](#4-set-up-sunshines-browser). |
+| `BROWSER_TOKEN` | | The token Sunshine's browser somewhere else knows Sunshine by: the same value as its own `BROWSER_TOKEN`. |
 | `AI_PROVIDER` | `anthropic` | The AI provider. Sunshine is built for Anthropic: the web tool versions, prompt caching and cost tracking are Anthropic-specific, and the reader and taste models default to Anthropic models. Other providers are untested. |
 | `ANTHROPIC_URL` | `https://api.anthropic.com/v1` | The Anthropic API base URL. |
 
@@ -145,6 +147,37 @@ cd browser && sudo npx playwright install-deps chromium
 ```
 
 Run `npx playwright install chromium` as the same user the queue worker runs as. Playwright keeps Chromium in that user's `~/.cache/ms-playwright`. If you put it somewhere else, set `PLAYWRIGHT_BROWSERS_PATH` for the worker.
+
+#### On a small server: run the browser at Fly.io
+
+Chromium takes a core and up to 750 MB while it shows a page, which a small server doesn't have to spare. On Laravel Cloud, the Chromium a build installs also isn't where the running app looks for it. Sunshine's browser can run on a machine of its own at [Fly.io](https://fly.io) instead (`browser/server.mjs`, `browser/Dockerfile`, `browser/fly.toml`). The machine is stopped until Sunshine asks for a page, and Fly.io bills it by the second while it runs.
+
+Skip the steps above, and do this once with [flyctl](https://fly.io/docs/flyctl/install/):
+
+```bash
+cd browser
+fly apps create sunshine-browser     # or a name of your own, with `app` in fly.toml changed to match
+openssl rand -hex 32                 # a token only Sunshine and its browser know
+fly secrets set BROWSER_TOKEN=<the token>
+fly deploy --ha=false
+```
+
+Then tell Sunshine where its browser is, in `.env`:
+
+```dotenv
+BROWSER_URL=https://sunshine-browser.fly.dev
+BROWSER_TOKEN=<the token>
+```
+
+Anyone can reach that address, so the browser shows nothing without the token. It shows pages the way it does on Sunshine's own server: public addresses only, and only the page Sunshine asked for.
+
+The machine is a `performance-1x`, one core of its own with 2 GB. A shared core is too slow: Fly.io holds it to a sixteenth of a core after its first seconds, and a page takes around ten seconds of one. A few minutes after a scan, `fly status` should show the machine as `stopped`.
+
+To have GitHub deploy the browser whenever `browser/` changes (`.github/workflows/browser.yml`), save a deploy token as the repository secret `FLY_API_TOKEN`:
+
+```bash
+fly tokens create deploy -a sunshine-browser
+```
 
 ### 5. Create the first user
 
@@ -231,7 +264,7 @@ Only Claude's own addresses (`claude.ai`, `claude.com`) and local callbacks (`ht
 
 ## Security notes
 
-- **Sunshine fetches web pages from your server.** The scan reads watched pages, follows their redirects, and can open them in headless Chromium. It only connects to public addresses, checks each redirect, follows robots.txt, and the browser only reaches the web through a proxy that allows public addresses on ports 80 and 443. Even so, run it somewhere where outgoing web requests to arbitrary sites are acceptable.
+- **Sunshine fetches web pages from your server.** The scan reads watched pages, follows their redirects, and can open them in headless Chromium. It only connects to public addresses, checks each redirect, follows robots.txt, and the browser only reaches the web through a proxy that allows public addresses on ports 80 and 443. Even so, run it somewhere where outgoing web requests to arbitrary sites are acceptable. With `BROWSER_URL` set, the browser runs on its own machine, which shows a page only to a request with `BROWSER_TOKEN`: keep that token as you would a password.
 - **Accounts.** There is no sign-up page, and every account in the database can use the app. Only create accounts for people you trust with your Anthropic bill.
 - **Production settings.** Set `APP_ENV=production`, `APP_DEBUG=false` and `APP_URL` to the address you serve it at, and install with `composer install --no-dev`. Outside the `local` environment, Sunshine only answers requests for `APP_URL`'s host (and its subdomains).
 - **HTTPS.** Serve the app over HTTPS. Claude's access tokens are sent as bearer tokens on every request.
@@ -265,6 +298,12 @@ php artisan test --compact
 ```
 
 Tests never reach the web or the Anthropic API. The agents and the browser are faked.
+
+Sunshine's browser as a service has tests of its own, which start Chromium once and don't reach the web either:
+
+```bash
+(cd browser && node --test)
+```
 
 ## License
 

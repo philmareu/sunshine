@@ -1,0 +1,32 @@
+# Sunshine's browser at Fly.io (Dockerfile, server.mjs), for a Sunshine whose own server has no room for Chromium.
+# The README says how to set it up. One machine, stopped until Sunshine asks for a page: Fly.io starts it for the
+# request and stops it again once it has been idle for a few minutes, so it costs next to nothing between scans.
+#
+# Deployed by .github/workflows/browser.yml. By hand, from this folder: fly deploy --ha=false
+# (--ha=false because the first deploy otherwise makes two machines, and one is plenty).
+
+app = "sunshine-browser"
+primary_region = "iad"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 0
+
+  [[http_service.checks]]
+    grace_period = "5s"
+    interval = "30s"
+    timeout = "5s"
+    method = "GET"
+    path = "/up"
+
+# Showing a page takes 9 to 12 seconds of a core and up to 750 MB. A shared core is held to a sixteenth of one after
+# its first 5 seconds, which would run every page out of time, so the machine gets a core of its own.
+[[vm]]
+  size = "performance-1x"
+  memory = "2gb"
