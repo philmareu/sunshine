@@ -403,6 +403,47 @@ it('keeps a page read that prints something along the way, and logs what it prin
     Log::shouldHaveReceived('warning')->once()->withArgs(fn (string $message, array $context): bool => $message === 'A page read printed output.' && $context['output'] === 'Deprecated: something old');
 });
 
+it('starts its page reads without the quiet of a worker started with --quiet, and gives the worker its quiet back', function () {
+    $this->verbosity = [$_ENV['SHELL_VERBOSITY'] ?? null, $_SERVER['SHELL_VERBOSITY'] ?? null, getenv('SHELL_VERBOSITY')];
+    Source::factory()->for($this->user)->create(['name' => 'Arena', 'url' => 'https://arena.example/shows']);
+
+    Http::fake([
+        'arena.example/robots.txt' => Http::response('', 404),
+        'arena.example/shows' => Http::response('<p>'.str_repeat('Doors open an hour before each show. ', 10).'</p>', 200, ['Content-Type' => 'text/html']),
+    ]);
+
+    // What a worker started with --quiet has in its environment, for every process it starts to inherit.
+    $_ENV['SHELL_VERBOSITY'] = $_SERVER['SHELL_VERBOSITY'] = -1;
+    putenv('SHELL_VERBOSITY=-1');
+
+    $whileReading = null;
+
+    PageReader::fake(function () use (&$whileReading): array {
+        $whileReading = [$_ENV['SHELL_VERBOSITY'] ?? null, $_SERVER['SHELL_VERBOSITY'] ?? null, getenv('SHELL_VERBOSITY')];
+
+        return ['events' => [], 'note' => 'Nothing on.'];
+    });
+    EventScout::fake([['events' => []]]);
+
+    RunSearch::dispatch(Search::discoveryFor($this->user)->id);
+
+    expect($whileReading)->toBe([null, null, false])
+        ->and([$_ENV['SHELL_VERBOSITY'], $_SERVER['SHELL_VERBOSITY'], getenv('SHELL_VERBOSITY')])->toBe([-1, -1, '-1']);
+})->after(function () {
+    [$env, $server, $process] = $this->verbosity;
+
+    unset($_ENV['SHELL_VERBOSITY'], $_SERVER['SHELL_VERBOSITY']);
+    putenv('SHELL_VERBOSITY'.($process === false ? '' : "={$process}"));
+
+    if ($env !== null) {
+        $_ENV['SHELL_VERBOSITY'] = $env;
+    }
+
+    if ($server !== null) {
+        $_SERVER['SHELL_VERBOSITY'] = $server;
+    }
+});
+
 it('leaves every page to the scout\'s fetch when reading pages is turned off', function () {
     config(['sunshine.pages.read' => false]);
     Source::factory()->for($this->user)->create(['url' => 'https://arena.example/shows']);
