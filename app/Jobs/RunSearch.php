@@ -176,10 +176,10 @@ class RunSearch implements ShouldQueue
      * Sunshine's own reads of a run's pages, by source id, a few at a time, until READING_TIMEOUT is up. A
      * page with one address for each day is read once for each of the run's days (Search::daysToRead()), after the
      * other pages, so its last days are what's left out when time runs short. Each process leaves its read in the
-     * cache rather than handing it back: Concurrency reads a process's result from what it prints, which broke on the
-     * server, so a read survives whatever else gets printed or goes wrong in the hand back. Anything a read itself
-     * prints is kept out of the way and logged. A page whose read doesn't arrive is left to the scout's fetch, as is
-     * every page when reading pages is turned off in config.
+     * cache rather than handing it back: Concurrency reads a process's result from what it prints and gives up on
+     * the whole batch when one of them goes wrong, so a read survives whatever happens to the others or in the hand
+     * back. Anything a read itself prints is kept out of the way and logged. A page whose read doesn't arrive is
+     * left to the scout's fetch, as is every page when reading pages is turned off in config.
      *
      * @param  Collection<int, Source>  $sources
      * @return array<int, PageRead>
@@ -233,7 +233,7 @@ class RunSearch implements ShouldQueue
             }
 
             try {
-                Concurrency::run($tasks, $timeLeft);
+                $this->runSideBySide($tasks, $timeLeft);
             } catch (Throwable $exception) {
                 report($exception);
             }
@@ -251,6 +251,38 @@ class RunSearch implements ShouldQueue
                 : $arrived((string) $source->id)])
             ->filter()
             ->all();
+    }
+
+    /**
+     * Runs a batch of reads, each in a process of its own, and waits for them. The processes are started without
+     * the worker's SHELL_VERBOSITY: a worker started with --quiet, as Laravel Cloud starts its workers, hands that
+     * on to every process it starts, and a quiet process prints nothing, the result Concurrency reads from it
+     * included, so every batch ended in an error there that hid any real one.
+     *
+     * @param  array<string, Closure(): void>  $tasks
+     */
+    protected function runSideBySide(array $tasks, int $seconds): void
+    {
+        $verbosity = ['env' => $_ENV['SHELL_VERBOSITY'] ?? null, 'server' => $_SERVER['SHELL_VERBOSITY'] ?? null, 'process' => getenv('SHELL_VERBOSITY')];
+
+        unset($_ENV['SHELL_VERBOSITY'], $_SERVER['SHELL_VERBOSITY']);
+        putenv('SHELL_VERBOSITY');
+
+        try {
+            Concurrency::run($tasks, $seconds);
+        } finally {
+            if ($verbosity['env'] !== null) {
+                $_ENV['SHELL_VERBOSITY'] = $verbosity['env'];
+            }
+
+            if ($verbosity['server'] !== null) {
+                $_SERVER['SHELL_VERBOSITY'] = $verbosity['server'];
+            }
+
+            if ($verbosity['process'] !== false) {
+                putenv("SHELL_VERBOSITY={$verbosity['process']}");
+            }
+        }
     }
 
     /**
