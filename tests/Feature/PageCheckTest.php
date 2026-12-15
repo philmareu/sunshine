@@ -2,6 +2,13 @@
 
 use App\Ai\PageCheck;
 use Carbon\CarbonImmutable;
+use GuzzleHttp\Client;
+use GuzzleHttp\Exception\ConnectException;
+use GuzzleHttp\Handler\CurlHandler;
+use GuzzleHttp\HandlerStack;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Http;
 
 beforeEach(function () {
@@ -143,8 +150,67 @@ it('won\'t reach a private address, directly or by name', function (string $url)
     'a cloud metadata service in the shared range' => 'http://100.100.100.200/latest/meta-data/',
     'the server itself, written as IPv6' => 'http://[::ffff:127.0.0.1]/',
     'the server itself, through NAT64' => 'http://[64:ff9b::7f00:1]/',
+    'the private network, through NAT64' => 'http://[64:ff9b::a00:5]/',
+    'the server itself, through local NAT64' => 'http://[64:ff9b:1::7f00:1]/',
     'the server itself, through 6to4' => 'http://[2002:7f00:1::1]/',
 ]);
+
+it('reaches a site with only an IPv4 address from an IPv6 network, which gives it a NAT64 address too', function () {
+    PageCheck::resolveHostsUsing(fn (): array => ['93.184.216.34', '64:ff9b::5db8:d822']);
+    fakeSite('<p>Nov 5, 2026</p><p>Nov 20, 2026</p>');
+
+    expect(checkPage())
+        ->status->toBe(200)
+        ->summary->toStartWith('Looks readable');
+});
+
+it('won\'t reach a name whose NAT64 address is for the private network', function () {
+    PageCheck::resolveHostsUsing(fn (): array => ['64:ff9b::a00:5']);
+    Http::fake();
+
+    expect(checkPage())
+        ->status->toBeNull()
+        ->summary->toBe('It leads to a private address, so it wasn\'t checked.');
+
+    Http::assertNothingSent();
+});
+
+it('stops downloading a page past the size limit', function (int $size, int $downloaded) {
+    // Guzzle stops a download when the request's "progress" option answers true, which the client reports as a
+    // failed connection.
+    Http::fake([
+        'venue.example/robots.txt' => Http::response('', 404),
+        'venue.example/events' => fn (Request $request, array $options) => $options['progress']($size, $downloaded, 0, 0)
+            ? throw new ConnectionException('The transfer was aborted by the progress callback')
+            : Http::response('<p>Nov 5, 2026</p><p>Nov 20, 2026</p>', 200, ['Content-Type' => 'text/html']),
+    ]);
+
+    expect(checkPage())
+        ->status->toBeNull()
+        ->summary->toBe('It\'s too big to read.');
+})->with([
+    'a page that says it is too big' => [PageCheck::MAX_BYTES + 1, 0],
+    'a page that doesn\'t say how big it is' => [0, PageCheck::MAX_BYTES + 1],
+]);
+
+it('only sets request options that Guzzle\'s cURL handler accepts', function () {
+    $sent = [];
+
+    Http::fake(function (Request $request, array $options) use (&$sent) {
+        $sent = $options;
+
+        return Http::response('<p>Nov 5, 2026</p><p>Nov 20, 2026</p>', 200, ['Content-Type' => 'text/html']);
+    });
+
+    checkPage();
+
+    // A faked request never reaches Guzzle's handler, which refuses a request with a cURL option outside its own list
+    // before it connects. So what a check sets is sent through the real handler, to a port nothing listens on.
+    $client = new Client(['handler' => HandlerStack::create(new CurlHandler)]);
+
+    expect(fn () => $client->get('http://127.0.0.1:1/', [...Arr::only($sent, ['allow_redirects', 'curl', 'progress']), 'connect_timeout' => 1]))
+        ->toThrow(ConnectException::class);
+});
 
 it('won\'t reach a port other than a web page\'s', function () {
     Http::fake();

@@ -34,11 +34,35 @@ for (const [network, prefix] of [
 }
 
 for (const [network, prefix] of [
-    ['::', 128], ['::1', 128], ['64:ff9b::', 96], ['100::', 64], ['2001:db8::', 32], ['fc00::', 7], ['fe80::', 10],
+    ['::', 128], ['::1', 128], ['64:ff9b:1::', 48], ['100::', 64], ['2001:db8::', 32], ['fc00::', 7], ['fe80::', 10],
     ['ff00::', 8],
 ]) {
     // IPv4 addresses written as IPv6 (::ffff:10.0.0.1) are caught by the IPv4 ranges: BlockList checks both forms.
     privateRanges.addSubnet(network, prefix, 'ipv6');
+}
+
+// NAT64 addresses, which are an IPv4 address in their last four bytes. A server on an IPv6 network, as on Laravel
+// Cloud, is given one for every site that only has an IPv4 address, so they are checked as the IPv4 address they
+// carry (PageCheck::isPublic() does the same).
+const nat64 = new BlockList();
+nat64.addSubnet('64:ff9b::', 96, 'ipv6');
+
+/** The IPv4 address in the last four bytes of an IPv6 one. */
+function carriedIPv4(address) {
+    // A URL's host is the address in full hexadecimal, with at most one "::" for a run of zeros.
+    const [start, end = ''] = new URL(`http://[${address}]/`).hostname.slice(1, -1).split('::');
+    const groups = (part) => part.split(':').filter(Boolean);
+    const all = [...groups(start), ...Array(8 - groups(start).length - groups(end).length).fill('0'), ...groups(end)];
+    const [high, low] = all.slice(6).map((group) => parseInt(group, 16));
+
+    return `${high >> 8}.${high & 255}.${low >> 8}.${low & 255}`;
+}
+
+/** Whether an address is in a private or reserved range. */
+function isPrivate(address, family) {
+    return family === 6 && nat64.check(address, 'ipv6')
+        ? privateRanges.check(carriedIPv4(address), 'ipv4')
+        : privateRanges.check(address, family === 6 ? 'ipv6' : 'ipv4');
 }
 
 /** The address to connect to for a host, refusing a host with any address in a private or reserved range. */
@@ -46,7 +70,7 @@ async function publicAddress(host) {
     const name = host.replace(/^\[|\]$/g, '');
     const addresses = isIP(name) ? [{ address: name, family: isIP(name) }] : await lookup(name, { all: true, order: 'ipv4first' });
 
-    if (addresses.length === 0 || addresses.some(({ address, family }) => privateRanges.check(address, family === 6 ? 'ipv6' : 'ipv4'))) {
+    if (addresses.length === 0 || addresses.some(({ address, family }) => isPrivate(address, family))) {
         throw new Error(`${host} isn't a public address.`);
     }
 
