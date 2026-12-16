@@ -2,10 +2,11 @@
 # The README says how to set it up. One machine, stopped until Sunshine asks for a page: Fly.io starts it for the
 # request and stops it again once it has been idle for a few minutes, so it costs next to nothing between scans.
 #
-# Deployed by .github/workflows/browser.yml. By hand, from this folder: fly deploy --ha=false
+# Deployed by .github/workflows/browser.yml. By hand, from this folder: fly deploy --ha=false -a <app>
 # (--ha=false because the first deploy otherwise makes two machines, and one is plenty).
+#
+# The app's name isn't here, since everyone who runs this has their own: flyctl takes it from FLY_APP or -a.
 
-app = "sunshine-browser"
 primary_region = "iad"
 
 [build]

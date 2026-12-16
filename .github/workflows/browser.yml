@@ -1,9 +1,9 @@
 # Sunshine's browser as a service (browser/server.mjs): builds the image it runs in and tests it there, and on
 # production deploys it to Fly.io, where Sunshine asks it for pages (BROWSER_URL).
 #
-# Deploying needs the repository secret FLY_API_TOKEN: a deploy token for the app named in browser/fly.toml
-# (`fly tokens create deploy -a sunshine-browser`). The README says how to set the app up. Add the secret before a
-# change to browser/ is merged, or the deploy fails.
+# Deploying needs two repository secrets: FLY_APP, the app's name at Fly.io, and FLY_API_TOKEN, a deploy token for it
+# (`fly tokens create deploy -a <app>`). The name is a secret so that GitHub masks it, and the app's address with it, in
+# the logs. The README says how to set the app up. Add both before a change to browser/ is merged, or the deploy fails.
 name: Browser
 
 on:
@@ -63,4 +63,5 @@ jobs:
         working-directory: browser
         run: flyctl deploy --remote-only --ha=false
         env:
+          FLY_APP: ${{ secrets.FLY_APP }}
           FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}

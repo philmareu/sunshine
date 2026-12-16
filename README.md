@@ -111,7 +111,7 @@ Sunshine's own settings, from `config/sunshine.php` and `config/ai.php`:
 | `DISCOVERY_DAYS_AHEAD` | `21` | How many days ahead the weekly scan looks. |
 | `PHOTOS_DISK` | `local` | The filesystem disk for activity photos. Keep it private. |
 | `BROWSER_NODE` | `node` | The Node binary that runs `browser/render.mjs`. Set a full path if `node` isn't on the worker's `PATH`. |
-| `BROWSER_URL` | | The address of Sunshine's browser when it runs somewhere else, such as `https://sunshine-browser.fly.dev`. Empty runs Chromium on this server. See [Set up Sunshine's browser](#4-set-up-sunshines-browser). |
+| `BROWSER_URL` | | The address of Sunshine's browser when it runs somewhere else, such as `https://<app>.fly.dev`. Empty runs Chromium on this server. See [Set up Sunshine's browser](#4-set-up-sunshines-browser). |
 | `BROWSER_TOKEN` | | The token Sunshine's browser somewhere else knows Sunshine by: the same value as its own `BROWSER_TOKEN`. |
 | `AI_PROVIDER` | `anthropic` | The AI provider. Sunshine is built for Anthropic: the web tool versions, prompt caching and cost tracking are Anthropic-specific, and the reader and taste models default to Anthropic models. Other providers are untested. |
 | `ANTHROPIC_URL` | `https://api.anthropic.com/v1` | The Anthropic API base URL. |
@@ -156,7 +156,8 @@ Skip the steps above, and do this once with [flyctl](https://fly.io/docs/flyctl/
 
 ```bash
 cd browser
-fly apps create sunshine-browser     # or a name of your own, with `app` in fly.toml changed to match
+export FLY_APP=<app>                 # a name of your own, not yet taken at Fly.io: the commands below use it
+fly apps create $FLY_APP
 openssl rand -hex 32                 # a token only Sunshine and its browser know
 fly secrets set BROWSER_TOKEN=<the token>
 fly deploy --ha=false
@@ -165,19 +166,21 @@ fly deploy --ha=false
 Then tell Sunshine where its browser is, in `.env`:
 
 ```dotenv
-BROWSER_URL=https://sunshine-browser.fly.dev
+BROWSER_URL=https://<app>.fly.dev
 BROWSER_TOKEN=<the token>
 ```
 
 Anyone can reach that address, so the browser shows nothing without the token. It shows pages the way it does on Sunshine's own server: public addresses only, and only the page Sunshine asked for.
 
-The machine is a `performance-1x`, one core of its own with 2 GB. A shared core is too slow: Fly.io holds it to a sixteenth of a core after its first seconds, and a page takes around ten seconds of one. A few minutes after a scan, `fly status` should show the machine as `stopped`.
+The machine is a `performance-1x`, one core of its own with 2 GB. A shared core is too slow: Fly.io holds it to a sixteenth of a core after its first seconds, and a page takes around ten seconds of one. A few minutes after a scan, `fly status -a <app>` should show the machine as `stopped`.
 
-To have GitHub deploy the browser whenever `browser/` changes (`.github/workflows/browser.yml`), save a deploy token as the repository secret `FLY_API_TOKEN`:
+To have GitHub deploy the browser whenever `browser/` changes (`.github/workflows/browser.yml`), save two repository secrets: the app's name as `FLY_APP`, and a deploy token for it as `FLY_API_TOKEN`:
 
 ```bash
-fly tokens create deploy -a sunshine-browser
+fly tokens create deploy -a <app>
 ```
+
+`browser/fly.toml` leaves the app's name out, so a deploy without `FLY_APP` (or `-a <app>`) stops with an error.
 
 ### 5. Create the first user
 
