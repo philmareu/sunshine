@@ -72,11 +72,11 @@ describe('preferences and sources', function () {
         PageCheck::resolveHostsUsing(fn (): array => ['93.184.216.34']);
         Http::preventStrayRequests();
         Http::fake([
-            'lied.example/robots.txt' => Http::response('', 404),
-            'lied.example/events' => Http::response('<p>Nov 5, 2026</p><p>Nov 20, 2026</p>', 200, ['Content-Type' => 'text/html']),
+            'concert-hall.example/robots.txt' => Http::response('', 404),
+            'concert-hall.example/events' => Http::response('<p>Nov 5, 2026</p><p>Nov 20, 2026</p>', 200, ['Content-Type' => 'text/html']),
         ]);
 
-        SunshineServer::actingAs($this->user)->tool(CheckSource::class, ['url' => 'https://lied.example/events'])
+        SunshineServer::actingAs($this->user)->tool(CheckSource::class, ['url' => 'https://concert-hall.example/events'])
             ->assertOk()
             ->assertSee('Looks readable: dates on 2 of the next 21 days, reaching 2026-11-20');
 
