@@ -52,7 +52,7 @@ Set a spending limit on your Anthropic account.
 
 ## Requirements
 
-- PHP 8.4 or newer, with the extensions Laravel needs, plus `pcntl` (so the queue worker can stop jobs that run too long) and `proc_open` (pages are read in parallel processes).
+- PHP 8.5, with the extensions Laravel needs, plus `pcntl` (so the queue worker can stop jobs that run too long) and `proc_open` (pages are read in parallel processes). Composer still installs on 8.4, but Sunshine is no longer tested there.
 - Composer.
 - Node.js 20.19 or newer, for Sunshine's browser (`browser/`, Playwright with headless Chromium).
 - MySQL. Sunshine is developed and run on MySQL. The test suite runs on SQLite, but real use on SQLite is untested.
@@ -266,7 +266,7 @@ Only Claude's own addresses (`claude.ai`, `claude.com`) and local callbacks (`ht
 
 - **Sunshine fetches web pages from your server.** The scan reads watched pages, follows their redirects, and can open them in headless Chromium. It only connects to public addresses, checks each redirect, follows robots.txt, and the browser only reaches the web through a proxy that allows public addresses on ports 80 and 443. Even so, run it somewhere where outgoing web requests to arbitrary sites are acceptable. With `BROWSER_URL` set, the browser runs on its own machine, which shows a page only to a request with `BROWSER_TOKEN`: keep that token as you would a password.
 - **Accounts.** There is no sign-up page, and every account in the database can use the app. Only create accounts for people you trust with your Anthropic bill.
-- **Production settings.** Set `APP_ENV=production`, `APP_DEBUG=false` and `APP_URL` to the address you serve it at, and install with `composer install --no-dev`. Outside the `local` environment, Sunshine only answers requests for `APP_URL`'s host (and its subdomains).
+- **Production settings.** Set `APP_ENV=production`, `APP_DEBUG=false` and `APP_URL` to the address you serve it at, and install with `composer install --no-dev`. Outside the `local` environment, Sunshine only answers requests for `APP_URL`'s host (and its subdomains), except at `/up`, the health check, which answers any host so a hosting platform can check it by the server's own address.
 - **HTTPS.** Serve the app over HTTPS. Claude's access tokens are sent as bearer tokens on every request.
 - **Secrets.** Keep `.env` out of the web root and out of version control.
 
