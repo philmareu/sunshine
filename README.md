@@ -280,7 +280,7 @@ composer install
 cp .env.example .env
 php artisan key:generate
 php artisan migrate
-php artisan db:seed   # creates test@example.com
+php artisan db:seed   # creates test@example.com, with a made-up family's scans, plans and visits
 (cd browser && npm ci && npx playwright install chromium)
 ```
 
