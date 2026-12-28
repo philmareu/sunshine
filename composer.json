@@ -24,7 +24,8 @@
         "nunomaduro/collision": "^8.6",
         "pestphp/pest": "^5.3",
         "pestphp/pest-plugin-drift": "^5.0",
-        "pestphp/pest-plugin-laravel": "^5.0"
+        "pestphp/pest-plugin-laravel": "^5.0",
+        "philsquare/dev-login": "^2.0"
     },
     "autoload": {
         "psr-4": {
